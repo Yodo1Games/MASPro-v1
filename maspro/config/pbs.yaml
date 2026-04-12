@@ -24,7 +24,7 @@ admin_port: 6060
 external_url: "http://localhost:8000"   # PBS_EXTERNAL_URL (required in prod)
 
 status_response: "ok"
-enforce_valid_account: false
+account_required: false
 
 # ---------------------------------------------------------------------------
 # Stored Requests — Postgres backend

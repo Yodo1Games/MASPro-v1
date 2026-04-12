@@ -1,12 +1,13 @@
 name: Upstream Sync
 
-# Runs bi-weekly. Attempts to merge upstream/master into our master.
+# Runs twice a month (1st and 15th). Attempts to merge upstream/master
+# into our master.
 # If clean: auto-creates a PR.
 # If conflict: opens an issue so a human resolves it.
 
 on:
   schedule:
-    # Every other Monday at 09:00 UTC
+    # 1st and 15th of each month at 09:00 UTC
     - cron: "0 9 1,15 * *"
   workflow_dispatch: # allow manual trigger
 

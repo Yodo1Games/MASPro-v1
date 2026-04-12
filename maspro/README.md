@@ -340,7 +340,7 @@ managed via direct SQL, GitOps, or a future admin app.
 ## Operations and admin
 
 **There is no admin UI.** Prebid Server is headless. See
-[`MasPro/docs/prebid-server-fork-vs-wrapper-decision.md`](../../MasPro/docs/prebid-server-fork-vs-wrapper-decision.md)
+[`prebid-server-fork-vs-wrapper-decision.md`](docs/prebid-server-fork-vs-wrapper-decision.md)
 for the full operational model.
 
 Three surfaces exist:

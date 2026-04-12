@@ -1,0 +1,32 @@
+# Version control
+.git/
+.gitignore
+.gitattributes
+
+# Docs — not needed inside the image
+docs/
+maspro/docs/
+k8s/
+*.md
+
+# CI/CD
+.github/
+
+# Editor / OS cruft
+.idea/
+.vscode/
+.DS_Store
+*.swp
+
+# Test artifacts
+**/*_test.go
+**/*test/
+.devcontainer/
+
+# Secrets / local env
+.env
+.env.*
+*.pem
+*.key
+pbs.yaml
+pbs.json
