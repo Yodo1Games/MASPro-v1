@@ -1,0 +1,136 @@
+# ============================================================================
+# MasPro Prebid Server — production configuration
+# ============================================================================
+#
+# This file ships inside the Docker image at /app/pbs.yaml.
+# Every value can be overridden at runtime via a PBS_-prefixed env var.
+#
+# Derivation rule:
+#   yaml.path.to.key  →  PBS_YAML_PATH_TO_KEY
+#   (prefix PBS_, uppercase, replace "." with "_")
+#
+# Examples:
+#   host                                          → PBS_HOST
+#   stored_requests.database.connection.host      → PBS_STORED_REQUESTS_DATABASE_CONNECTION_HOST
+#   metrics.prometheus.port                       → PBS_METRICS_PROMETHEUS_PORT
+#
+# Secrets are intentionally empty — they MUST be provided by the environment.
+# ============================================================================
+
+host: 0.0.0.0
+port: 8000
+admin_port: 6060
+
+external_url: "http://localhost:8000"   # PBS_EXTERNAL_URL (required in prod)
+
+status_response: "ok"
+enforce_valid_account: false
+
+# ---------------------------------------------------------------------------
+# Stored Requests — Postgres backend
+# ---------------------------------------------------------------------------
+stored_requests:
+  database:
+    connection:
+      driver: "postgres"
+      host: ""        # PBS_STORED_REQUESTS_DATABASE_CONNECTION_HOST     (required)
+      port: 5432      # PBS_STORED_REQUESTS_DATABASE_CONNECTION_PORT
+      dbname: ""      # PBS_STORED_REQUESTS_DATABASE_CONNECTION_DBNAME   (required)
+      user: ""        # PBS_STORED_REQUESTS_DATABASE_CONNECTION_USER     (required)
+      password: ""    # PBS_STORED_REQUESTS_DATABASE_CONNECTION_PASSWORD (required)
+    fetcher:
+      query: >-
+        SELECT id, requestData, 'request' AS type
+        FROM stored_requests WHERE id IN %REQUEST_ID_LIST%
+        UNION ALL
+        SELECT id, impData, 'imp' AS type
+        FROM stored_imps WHERE id IN %IMP_ID_LIST%
+      amp_query: >-
+        SELECT id, requestData, 'request' AS type
+        FROM stored_requests WHERE id IN %REQUEST_ID_LIST%
+    initialize_caches:
+      timeout_ms: 10000
+      query: >-
+        SELECT id, requestData, 'request' AS type FROM stored_requests
+        UNION ALL
+        SELECT id, impData, 'imp' AS type FROM stored_imps
+      amp_query: >-
+        SELECT id, requestData, 'request' AS type FROM stored_requests
+    poll_for_updates:
+      refresh_rate_seconds: 60
+      timeout_ms: 1000
+      query: >-
+        SELECT id, requestData, 'request' AS type
+        FROM stored_requests WHERE last_updated > $1
+        UNION ALL
+        SELECT id, impData, 'imp' AS type
+        FROM stored_imps WHERE last_updated > $1
+      amp_query: >-
+        SELECT id, requestData, 'request' AS type
+        FROM stored_requests WHERE last_updated > $1
+  in_memory_cache:
+    type: "lru"
+    ttl_seconds: 300
+    request_cache_size_bytes: 104857600    # 100 MiB
+    imp_cache_size_bytes: 104857600        # 100 MiB
+
+# ---------------------------------------------------------------------------
+# Cache — external Prebid Cache HTTP service
+# ---------------------------------------------------------------------------
+cache:
+  scheme: "http"     # PBS_CACHE_SCHEME
+  host: ""           # PBS_CACHE_HOST (required)
+  query: "uuid=%PBS_CACHE_UUID%"
+  expected_millis: 10
+  default_ttl_seconds:
+    banner: 300
+    video: 1800
+    native: 300
+    audio: 1800
+
+# ---------------------------------------------------------------------------
+# Metrics — Prometheus
+# ---------------------------------------------------------------------------
+metrics:
+  prometheus:
+    port: 6060
+    namespace: "maspro"
+    subsystem: "pbs"
+    timeout_ms: 10000
+
+# ---------------------------------------------------------------------------
+# Privacy
+# ---------------------------------------------------------------------------
+gdpr:
+  enabled: true
+  default_value: "0"
+  host_vendor_id: 0          # PBS_GDPR_HOST_VENDOR_ID (required for TCF)
+  tcf2:
+    enabled: true
+
+ccpa:
+  enforce: true
+
+lmt:
+  enforce: true
+
+# ---------------------------------------------------------------------------
+# Auction tuning
+# ---------------------------------------------------------------------------
+auction_timeouts_ms:
+  default: 1000
+  max: 5000
+
+# ---------------------------------------------------------------------------
+# Currency conversion
+# ---------------------------------------------------------------------------
+currency_converter:
+  fetch_url: "https://cdn.jsdelivr.net/gh/prebid/currency-file@1/latest.json"
+  fetch_interval_seconds: 1800
+  stale_rates_seconds: 0
+  fetch_timeout_ms: 10000
+
+# ---------------------------------------------------------------------------
+# GC tuning
+# ---------------------------------------------------------------------------
+garbage_collector_threshold: 4194304   # 4 MiB

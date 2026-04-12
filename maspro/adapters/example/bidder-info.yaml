@@ -1,0 +1,25 @@
+# This file is a REFERENCE. When you create a real adapter, copy this to:
+#   static/bidder-info/<yourbidder>.yaml
+#
+# That is one of the few upstream directories you must touch.
+# See maspro/README.md for the full checklist.
+
+endpoint: "https://your-demand-partner.example.com/openrtb2"
+maintainer:
+  email: "adops@yodo1.com"
+gvlVendorID: 0                   # your IAB TCF GVL ID (0 = not registered)
+modifyingVastXmlAllowed: false
+capabilities:
+  app:
+    mediaTypes:
+      - banner
+      - video
+      - native
+  site:
+    mediaTypes:
+      - banner
+      - video
+userSync:
+  redirect:
+    url: "https://your-demand-partner.example.com/sync?redir={{.RedirectURL}}"
+    userMacro: "$UID"

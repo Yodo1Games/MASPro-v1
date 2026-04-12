@@ -1,0 +1,16 @@
+{
+    "$schema": "http://json-schema.org/draft-04/schema#",
+    "title": "Example Adapter Params",
+    "description": "A schema which validates params accepted by the Example adapter. Copy and modify for your custom bidder.",
+    "type": "object",
+    "properties": {
+        "placement_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The placement ID provided by the demand partner."
+        }
+    },
+    "required": [
+        "placement_id"
+    ]
+}
