@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: maspro-pbs
+  namespace: maspro
+  labels:
+    app.kubernetes.io/name: maspro-pbs
+    app.kubernetes.io/component: server
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: maspro-pbs
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+      protocol: TCP
+    - name: admin
+      port: 6060
+      targetPort: admin
+      protocol: TCP

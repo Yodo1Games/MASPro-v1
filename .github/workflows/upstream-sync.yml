@@ -1,0 +1,102 @@
+name: Upstream Sync
+
+# Runs bi-weekly. Attempts to merge upstream/master into our master.
+# If clean: auto-creates a PR.
+# If conflict: opens an issue so a human resolves it.
+
+on:
+  schedule:
+    # Every other Monday at 09:00 UTC
+    - cron: "0 9 1,15 * *"
+  workflow_dispatch: # allow manual trigger
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Add upstream remote
+        run: git remote add upstream https://github.com/prebid/prebid-server.git
+
+      - name: Fetch upstream
+        run: git fetch upstream master
+
+      - name: Attempt merge
+        id: merge
+        run: |
+          BRANCH="upstream-sync/$(date +%Y-%m-%d)"
+          git checkout -b "$BRANCH"
+
+          if git merge upstream/master --no-edit; then
+            echo "status=clean" >> "$GITHUB_OUTPUT"
+            echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
+          else
+            git merge --abort
+            echo "status=conflict" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Push branch & create PR (clean merge)
+        if: steps.merge.outputs.status == 'clean'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          BRANCH="${{ steps.merge.outputs.branch }}"
+          git push origin "$BRANCH"
+
+          gh pr create \
+            --title "Upstream sync: $(date +%Y-%m-%d)" \
+            --body "$(cat <<'EOF'
+          ## Automated upstream sync
+
+          Merged `prebid/prebid-server` master into our fork. No conflicts.
+
+          **Review checklist:**
+          - [ ] Check if upstream changed any files we also modified (search for `maspro` references in diff)
+          - [ ] `go build ./...` passes
+          - [ ] `go test ./...` passes
+          - [ ] Docker image builds: `docker build -f maspro/Dockerfile .`
+          EOF
+          )" \
+            --base master \
+            --head "$BRANCH"
+
+      - name: Open issue (conflict)
+        if: steps.merge.outputs.status == 'conflict'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh issue create \
+            --title "Upstream sync conflict: $(date +%Y-%m-%d)" \
+            --body "$(cat <<'EOF'
+          The automated upstream sync found merge conflicts.
+
+          **To resolve manually:**
+          ```sh
+          git fetch upstream
+          git checkout -b upstream-sync/$(date +%Y-%m-%d)
+          git merge upstream/master
+          # Resolve conflicts (usually in openrtb_ext/bidders.go or exchange/adapter_builders.go)
+          # Keep both upstream's new lines AND our custom bidder lines
+          git push origin upstream-sync/$(date +%Y-%m-%d)
+          ```
+
+          Then open a PR from that branch.
+
+          See `maspro/README.md` → "How to sync upstream changes" for details.
+          EOF
+          )" \
+            --label "upstream-sync"
