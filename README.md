@@ -1,126 +1,317 @@
-[![Build](https://img.shields.io/github/actions/workflow/status/prebid/prebid-server/validate.yml?branch=master&style=flat-square)](https://github.com/prebid/prebid-server/actions/workflows/validate.yml)
-[![Go Report Card](https://goreportcard.com/badge/github.com/prebid/prebid-server?style=flat-square)](https://goreportcard.com/report/github.com/prebid/prebid-server)
-![Go Version](https://img.shields.io/github/go-mod/go-version/prebid/prebid-server?style=flat-square)
+# MasPro Prebid Server
 
-<br />
-<br />
-<p align="center"><img alt="Prebid Server Logo" src="/static/pbs-logo.svg" style="width:80%; max-width:600px;"></p>
-<br />
+Yodo1's fork of [prebid/prebid-server](https://github.com/prebid/prebid-server) (Go, v4).
 
-<a href="https://prebid.org/product-suite/prebid-server/">Prebid Server</a> is an open-source solution for running real-time advertising auctions in the cloud. This project is part of the <a href="https://prebid.org/">Prebid</a> ecosystem, seamlessly integrating with  <a href="https://prebid.org/product-suite/prebidjs/">Prebid.js</a> and the <a href="https://prebid.org/product-suite/prebid-mobile/">Prebid Mobile SDKs</a> to deliver world-class header bidding for any ad format and for any type of digital media.
+All Yodo1 custom code lives in the `maspro/` directory. Upstream code is
+left untouched to keep merges clean. For upstream's original documentation,
+see [docs.prebid.org](https://docs.prebid.org/prebid-server/overview/prebid-server-overview.html).
 
-## Getting Started
-- [What is Prebid Server](https://docs.prebid.org/prebid-server/overview/prebid-server-overview.html)
-- [Intro to Header Bidding](https://docs.prebid.org/overview/intro-to-header-bidding.html)
-- [Header Bidding with Prebid](https://docs.prebid.org/overview/intro.html#header-bidding-with-prebid)
-- [API Endpoints](https://docs.prebid.org/prebid-server/endpoints/pbs-endpoint-overview.html)
-  
-## Configuring
+---
 
-When hosting Prebid Server or developing locally, **you must set a default GDPR value**. This configuration determines whether GDPR is enabled when no regulatory signal is available in the request, where a value of `"0"` disables it by default and a value of `"1"` enables it. This is required as there is no consensus on a good default.
+## Repository structure
 
-Refer to the [configuration guide](docs/developers/configuration.md) for additional information and a list of available configuration options.
+This repo is a **fork** — most directories are upstream Prebid Server code
+that we do not modify. The table below shows what's ours vs what's
+upstream:
 
-## Hosting Prebid Server
-> [!NOTE]
-> Please consider [registering as a Prebid Server host](https://docs.prebid.org/prebid-server/hosting/pbs-hosting.html#optional-registration) to join the mailing list for updates and feedback.
-
-The quickest way to host Prebid Server is to deploy our [official Docker image](https://hub.docker.com/r/prebid/prebid-server). If you're hosting the container with Kubernetes, you can configure Prebid Server with environment variables [using a pod file](https://kubernetes.io/docs/tasks/inject-data-application/define-interdependent-environment-variables/) or [using a config map](https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/#configure-all-key-value-pairs-in-a-configmap-as-container-environment-variables). Alternatively, you can use a configuration file [embedded in a config map](https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/#populate-a-volume-with-data-stored-in-a-configmap) which Prebid Server will read from at the path `/etc/config`.
-
-For deploying a fork, you can create a custom Docker container using the command:
-``` bash
-docker build --platform linux/amd64 -t prebid-server .
 ```
-or compile a standalone binary using the command:
-``` bash
-go build .
+MASPro-v1/
+│
+│  ── YODO1 (ours) ─────────────────────────────────────────────
+│
+├── maspro/                          ★ ALL our custom code
+│   ├── Dockerfile                   Our production Docker image
+│   ├── config/pbs.yaml              Our deployment config (env vars override)
+│   ├── adapters/example/            Reference adapter (copy to create real ones)
+│   ├── middleware/                   Custom HTTP middleware (future)
+│   ├── analytics/                   Custom analytics modules (future)
+│   ├── docs/                        Our design docs and decision records
+│   └── README.md                    Detailed extension guide
+│
+├── k8s/                             ★ Our Kubernetes manifests
+│   ├── deployment.yaml              Pod spec, probes, resource limits
+│   ├── service.yaml                 ClusterIP on ports 8000 + 6060
+│   ├── configmap.yaml               Non-secret PBS_* env vars
+│   ├── secret.yaml                  Database password
+│   ├── hpa.yaml                     Auto-scale 2–10 pods
+│   ├── service-monitor.yaml         Prometheus scrape config
+│   └── namespace.yaml               "maspro" namespace
+│
+├── .github/workflows/
+│   ├── build.yml                    ★ Our CI/CD (build + push Docker image)
+│   ├── upstream-sync.yml            ★ Our scheduled upstream merge
+│   ├── validate.yml                 ⬡ Upstream's CI
+│   ├── release.yml                  ⬡ Upstream's release pipeline
+│   ├── publishonly.yml              ⬡ Upstream's Docker Hub publish
+│   └── ... (8 more upstream files)  ⬡ Upstream workflows (ignore these)
+│
+├── .dockerignore                    ★ Our Docker build exclusions
+│
+│  ── UPSTREAM (do not modify unless necessary) ────────────────
+│
+├── main.go                          ⬡ Server entry point
+├── go.mod / go.sum                  ⬡ Go module + dependencies
+├── Dockerfile                       ⬡ Upstream's Dockerfile (we use maspro/Dockerfile)
+├── adapters/                        ⬡ 200+ built-in bidder adapters
+├── exchange/                        ⬡ Auction engine
+├── openrtb_ext/                     ⬡ OpenRTB extensions + bidder names
+├── config/                          ⬡ Configuration structs
+├── router/                          ⬡ HTTP routing
+├── static/                          ⬡ Bidder info YAML + param schemas
+├── endpoints/                       ⬡ HTTP endpoint handlers
+└── ... (30+ more upstream dirs)     ⬡ Privacy, metrics, currency, etc.
 ```
-**Note:** if building from source there are a couple dependencies to be aware of: 
-1. *Compile-time*. Some modules ship native code that requires `cgo` (comes with the `go` compiler) being enabled - by default it is and environment variable `CGO_ENABLED=1` do NOT set it to `0`.
-2. *Compile-time*. `cgo` depends on the C-compiler, which usually is `gcc`, but can be changed by setting the value of `CC` env var, f.e. `CC=clang`.  On ubuntu `gcc` can be installed via `sudo apt-get install gcc`. 
-3. *Runtime*. Some modules require `libatomic`.  On ubuntu it is installed by running `sudo apt-get install libatomic1`.  `libatomic1` is a dependency of `gcc`, so if you are building with `gcc` and running on the same machine, it is likely that `libatomic1` is already installed.   
 
-Ensure that you deploy the `/static` directory, as Prebid Server requires those files at startup.
+**★ = Ours (Yodo1)** — modify freely, will never conflict with upstream.
+**⬡ = Upstream** — do not modify unless adding custom bidders (see below).
 
-## Developing
+### Why this layout?
 
-Prebid Server requires [Go](https://go.dev) version 1.23 or newer. You can develop on any operating system that Go supports; however, please note that our helper scripts are written in bash.
+Following the "extensions in a separate folder" pattern (same approach as
+o7/ used by Jure's team). When we sync with upstream, `maspro/` and `k8s/`
+are invisible to upstream — zero conflicts. The only files that CAN
+conflict are the 2-3 upstream files we touch when adding custom bidders.
 
-1. Clone The Repository
-``` bash
-git clone git@github.com:prebid/prebid-server.git
-cd prebid-server
+### Files we DO touch in upstream (and only these)
+
+When adding a custom bidder adapter, you modify 2 upstream files:
+
+| Upstream file | What you add | Conflict risk |
+|---|---|---|
+| `openrtb_ext/bidders.go` | 2 lines: bidder constant + slice entry | Low (single-line adds) |
+| `exchange/adapter_builders.go` | 2 lines: import + map entry | Low (single-line adds) |
+
+Plus 2 new files in upstream dirs (zero conflict — they're new):
+
+| Upstream directory | New file |
+|---|---|
+| `static/bidder-info/` | `yourbidder.yaml` |
+| `static/bidder-params/` | `yourbidder.json` |
+
+Full step-by-step instructions: [`maspro/README.md`](maspro/README.md)
+
+---
+
+## CI/CD pipeline
+
+```
+Push to master
+       │
+       ├──▶ lint job (GATE — must pass)
+       │     • go vet ./...
+       │     • go test ./maspro/... (our code only)
+       │     • go build (compile check)
+       │
+       ├──▶ upstream-tests job (informational — does NOT block build)
+       │     • go test ./... (full upstream suite)
+       │     • continue-on-error: true
+       │
+       └──▶ build job (runs after lint passes)
+             • docker build -f maspro/Dockerfile
+             • pushes to ghcr.io/yodo1games/maspro-pbs:latest
 ```
 
-3. Download Dependencies
-``` bash
-go mod download
+The Docker build only depends on **our code passing**, not upstream's
+tests. Upstream has known flaky race-condition tests that we can't fix.
+
+**Upstream sync** runs automatically on the 1st and 15th of each month:
+- Fetches `upstream/master`, attempts merge
+- If clean: auto-creates a PR for review
+- If conflict: opens a GitHub issue tagging the team
+
+---
+
+## Deployment
+
+### What you need (devops provisions these)
+
+| Service | Purpose |
+|---|---|
+| **PostgreSQL ≥ 13** | Stored request/imp/response templates |
+| **Prebid Cache** | VAST XML caching ([github.com/prebid/prebid-cache](https://github.com/prebid/prebid-cache)) |
+| **Prometheus** | Scrapes `/metrics` on port 6060 |
+
+### Step 1 — Fill in your infrastructure details
+
+Edit `k8s/configmap.yaml` — replace all empty `""` values:
+
+```yaml
+PBS_EXTERNAL_URL: "https://pbs.yodo1.com"                        # your domain
+PBS_STORED_REQUESTS_DATABASE_CONNECTION_HOST: "postgres.internal"  # your Postgres
+PBS_STORED_REQUESTS_DATABASE_CONNECTION_DBNAME: "prebid"           # your DB name
+PBS_STORED_REQUESTS_DATABASE_CONNECTION_USER: "pbs_rw"             # your DB user
+PBS_CACHE_HOST: "prebid-cache.internal"                            # your Prebid Cache
+PBS_GDPR_HOST_VENDOR_ID: "123"                                     # your IAB GVL ID
 ```
 
-3. Verify Tests Pass
-```bash
-./validate.sh
+Edit `k8s/secret.yaml` — set the real password:
+
+```yaml
+stringData:
+  PBS_STORED_REQUESTS_DATABASE_CONNECTION_PASSWORD: "your-real-password"
 ```
 
-4. Run The Server
-```bash
+### Step 2 — Deploy to Kubernetes
+
+```sh
+kubectl apply -f k8s/
+```
+
+### Step 3 — Verify
+
+```sh
+kubectl -n maspro get pods                          # pods running?
+kubectl -n maspro logs -l app.kubernetes.io/name=maspro-pbs   # startup logs
+curl https://pbs.yodo1.com/status                   # → "ok"
+curl https://pbs.yodo1.com:6060/metrics             # → Prometheus metrics
+```
+
+### Step 4 — Point traffic
+
+Publishers configure [Prebid.js](https://docs.prebid.org/dev-docs/get-started-with-prebid-server.html)
+or Prebid Mobile SDK to send auction requests to
+`https://pbs.yodo1.com/openrtb2/auction`.
+
+---
+
+## Environment variables
+
+Every value in `maspro/config/pbs.yaml` can be overridden by a `PBS_*`
+environment variable at runtime.
+
+**Derivation rule:** `yaml.path.to.key` → `PBS_YAML_PATH_TO_KEY`
+
+### Required
+
+| Variable | Purpose |
+|---|---|
+| `PBS_EXTERNAL_URL` | Public base URL of this server |
+| `PBS_STORED_REQUESTS_DATABASE_CONNECTION_HOST` | Postgres host |
+| `PBS_STORED_REQUESTS_DATABASE_CONNECTION_DBNAME` | Postgres database name |
+| `PBS_STORED_REQUESTS_DATABASE_CONNECTION_USER` | Postgres user |
+| `PBS_STORED_REQUESTS_DATABASE_CONNECTION_PASSWORD` | Postgres password |
+| `PBS_CACHE_HOST` | Prebid Cache hostname |
+| `PBS_GDPR_HOST_VENDOR_ID` | Your IAB TCF GVL ID |
+
+### Optional (sensible defaults in pbs.yaml)
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `PBS_PORT` | `8000` | Main HTTP port |
+| `PBS_ADMIN_PORT` | `6060` | Metrics/admin port |
+| `PBS_CACHE_SCHEME` | `http` | Cache URL scheme |
+| `PBS_GDPR_DEFAULT_VALUE` | `"0"` | GDPR default when no signal present |
+| `PBS_AUCTION_TIMEOUTS_MS_MAX` | `5000` | Max auction timeout |
+
+Full list: see [`maspro/config/pbs.yaml`](maspro/config/pbs.yaml) (every
+field has an inline comment showing the env var name).
+
+---
+
+## Stored requests (database schema)
+
+Prebid Server reads stored-request templates from Postgres. **There is no
+admin UI** — manage rows via direct SQL, GitOps, or a future admin app.
+
+```sql
+CREATE TABLE stored_requests (
+    id           VARCHAR(40)  NOT NULL PRIMARY KEY,
+    requestData  JSON         NOT NULL,
+    last_updated TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE stored_imps (
+    id           VARCHAR(40)  NOT NULL PRIMARY KEY,
+    impData      JSON         NOT NULL,
+    last_updated TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE stored_responses (
+    id           VARCHAR(40)  NOT NULL PRIMARY KEY,
+    responseData JSON         NOT NULL,
+    last_updated TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+```
+
+---
+
+## Common tasks
+
+### Add a custom bidder adapter
+
+See [`maspro/README.md`](maspro/README.md) — 4 steps, 5 new files, 2
+upstream files get ~2 lines each.
+
+### Sync with upstream Prebid Server
+
+Automated: runs on the 1st and 15th. Creates a PR or opens an issue.
+
+Manual:
+
+```sh
+git fetch upstream
+git merge upstream/master
+# If conflicts: keep both upstream's new lines AND our custom lines
+git push origin master
+```
+
+### Upgrade to a new upstream release
+
+```sh
+git fetch upstream --tags
+git merge v4.1.0   # or whatever the new tag is
+go build ./...     # compile check
+docker build -f maspro/Dockerfile .   # image check
+```
+
+### Build Docker image locally
+
+```sh
+docker build -f maspro/Dockerfile -t maspro-pbs:local .
+```
+
+### Run locally (for development)
+
+```sh
+# Get the static bidder-info directory from the Go module
+ln -s "$(go list -m -f '{{.Dir}}' github.com/prebid/prebid-server/v4)/static" ./static 2>/dev/null
+
+# Set minimum env vars
+export PBS_EXTERNAL_URL=http://localhost:8000
+export PBS_STORED_REQUESTS_DATABASE_CONNECTION_HOST=localhost
+export PBS_STORED_REQUESTS_DATABASE_CONNECTION_DBNAME=prebid
+export PBS_STORED_REQUESTS_DATABASE_CONNECTION_USER=postgres
+export PBS_STORED_REQUESTS_DATABASE_CONNECTION_PASSWORD=postgres
+export PBS_CACHE_HOST=localhost:2424
+export PBS_GDPR_HOST_VENDOR_ID=0
+
 go run .
 ```
 
-By default, Prebid Server will attach to port 8000. To confirm the server is running, visit `http://localhost:8000/` in your web browser.
+---
 
-### Code Style
-To maintain consistency in the project's code, please:
- 
-- Follow the recommendations set by [Effective Go](https://go.dev/doc/effective_go). This article provides a comprehensive guide on how to write idiomatic Go code, covering topics such as naming and formatting. Many IDEs will automatically format your code upon save. If you need to manaully format your code, either run the bash script or execute the make step:
-   ```
-   ./scripts/format.sh -f true
-   ```
-   ```
-   make format
-   ```
+## Runtime endpoints
 
-- Prefer small functions with descriptive names instead of complex functions with comments. This approach helps make the code more readable, maintainable, and testable.
+All endpoints are implemented by upstream Prebid Server.
 
-- Do not discard errors. You should implement appropriate error handling, such as gracefully falling back to a default behavior or bubbling up an error.
-   
-### IDE Recommendation
+| Port | Method | Path | Purpose |
+|---|---|---|---|
+| 8000 | `POST` | `/openrtb2/auction` | Standard auction |
+| 8000 | `POST` | `/openrtb2/video` | Long-form video |
+| 8000 | `GET` | `/cookie_sync` | User ID sync |
+| 8000 | `GET` | `/setuid` | Set bidder UID cookie |
+| 8000 | `GET` | `/status` | Health check → `"ok"` |
+| 8000 | `GET` | `/info/bidders` | List enabled bidders |
+| 6060 | `GET` | `/metrics` | Prometheus scrape target |
 
-An option for developing Prebid Server in a reproducible environment isolated from your host OS is using Visual Studio Code with [Remote Container Setup](devcontainer.md). This is a recommendation, not a requirement. This approach is especially useful if you are developing on Windows, since the Remote Container runs within WSL providing you with the capability to execute bash scripts.
+---
 
-## Importing Prebid Server
+## Documentation index
 
-Prebid Server is not currently intended to be imported by other projects. Go Modules is used to manage dependencies, which also makes it possible to import Prebid Server packages. This is not supported. We offer no guarantees regarding the stability of packages and do not adhere to semantic versioning guidelines.
-
-## Swapping Global Dependencies
-
-Logger is a global side-effectful dependency that sometimes needs to be swapped to modify the behavior.  
-The `Logger` package contains an interface definition for unstructured logging with built-in `glog` implementation.
-The interface provides standard logging methods: `Debug`, `Info`, `Warn`, `Error`, and `Fatal`.
-The `glog` implementation is based on `github.com/golang/glog` package and serves as the concrete implementation for the logging interface.
-By default, the package uses the `glog` logger implementation.
-
-## Contributing
-> [!IMPORTANT]
-> All contributions must follow the [Prebid Code of Conduct](https://prebid.org/code-of-conduct/) and the [Prebid Module Rules](https://docs.prebid.org/dev-docs/module-rules.html).
-
-### Bid Adapter
-Bid Adapters transform OpenRTB requests and responses for communicating with a bidding server. This may be as simple as a passthrough or as complex as mapping to a custom data model. We invite you to contribute an adapter for your company. Consult our guide on [building a bid adapter](https://docs.prebid.org/prebid-server/developers/add-new-bidder-go.html) for more information.
-
-### Analytics Module
-Analytics Modules enable business intelligence tools to collect data from Prebid Server to provide publishers and hosts with valuable insights into their header bidding traffic. We welcome you to contribute a module for your platform. Refer to our guide on [building an analytics module](https://docs.prebid.org/prebid-server/developers/pbs-build-an-analytics-adapter.html) for further information.
-
-### Auction Module
-Auction Modules allow hosts to extend the behavior of Prebid Server at specfic spots in the auction pipeline using existing modules or by developing custom functionality. Auction Modules may provide creative validation, traffic optimization, and real time data services among many other potential uses. We welcome vendors and community members to contribute modules that publishers and hosts may find useful. Consult our guide on [building an auction module](https://docs.prebid.org/prebid-server/developers/add-a-module.html) for more information.
-
-### Feature
-We welcome everyone to contribute to this project by implementing a specification or by proposing a new feature. Please review the [prioritized project board](https://github.com/orgs/prebid/projects/4), where you can select an issue labeled "Ready For Dev". To avoid redundant effort, kindly leave a comment on the issue stating your intention to take it on. To propose a feature, [open a new issue](https://github.com/prebid/prebid-server/issues/new/choose) with as much detail as possible for consideration by the Prebid Server Committee.
-
-### Bug Fix
-Bug reports may be submitted by [opening a new issue](https://github.com/prebid/prebid-server/issues/new/choose) and describing the error in detail with the steps to reproduce and example data. A member of the core development team will validate the bug and discuss next steps. You're encouraged to open an exploratory draft pull request to either demonstrate the bug by adding a test or offering a potential fix.
-The quickest way to start developing Prebid Server in a reproducible environment isolated from your host OS
-is by using Visual Studio Code with [Remote Container Setup](devcontainer.md).
-
-## Learning Materials
-
-To understand more about how Prebid Server in Go works and quickly spins up sample instances, refer to the `sample` folder which describes various structured and integrated examples. The examples are designed to run on any platform that supports `docker` container.
+| Document | Purpose |
+|---|---|
+| **[maspro/README.md](maspro/README.md)** | Extension guide: adding adapters, upstream sync, env vars |
+| [maspro/docs/prebid-server-fork-vs-wrapper-decision.md](maspro/docs/prebid-server-fork-vs-wrapper-decision.md) | Why we chose fork over thin wrapper |
+| [maspro/docs/2026-04-08-prebid-server-design.md](maspro/docs/2026-04-08-prebid-server-design.md) | Original design spec |
+| [k8s/README.md](k8s/README.md) | What devops needs to customize in k8s manifests |
+| [docs.prebid.org](https://docs.prebid.org/prebid-server/overview/prebid-server-overview.html) | Upstream Prebid Server documentation |
