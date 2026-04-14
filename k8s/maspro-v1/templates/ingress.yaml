@@ -1,0 +1,31 @@
+{{- if .Values.ingress.enabled -}}
+{{- $fullName := include "maspro-v1.fullname" . -}}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $fullName }}
+  labels: {{- include "maspro-v1.labels" . | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  tls:
+  {{- range $index, $item := .Values.ingress.domains }}
+    - hosts:
+      - {{ $item | quote }}
+      secretName: tls-maspro-v1-{{ $index }}
+  {{- end }}
+  rules:
+  {{- range $index, $item :=  .Values.ingress.domains }}
+    - host: {{ $item | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $fullName }}
+                port:
+                  number: {{ $.Values.service.port }}
+  {{- end }}
+{{- end }}

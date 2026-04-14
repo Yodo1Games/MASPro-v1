@@ -1,0 +1,121 @@
+# Default values for maspro-v1.
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+
+replicaCount: 2
+
+app:
+  ports:
+    - name: http
+      containerPort: 8000
+      protocol: TCP
+    - name: admin
+      containerPort: 6060
+      protocol: TCP
+  livenessProbe:
+    httpGet:
+      path: /health_check
+      port: http
+  readinessProbe:
+    httpGet:
+      path: /health_check
+      port: http
+
+
+  autoscaling:
+    enabled: true
+    minReplicas: 1
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 50
+    targetMemoryUtilizationPercentage: 70
+
+  lifecycle:
+    preStop:
+      exec:
+        command: [ "sleep", "60" ]
+
+  resources:
+    limits:
+      cpu: 1200m
+      memory: 1024Mi
+    requests:
+      cpu: 600m
+      memory: 1024Mi
+
+
+envFromSecret: "maspro-v1-env-secret"
+
+
+image:
+  repository: yodo1/maspro-v1
+  pullPolicy: IfNotPresent
+  # Overrides the image tag whose default is the chart appVersion.
+  tag: ""
+
+imagePullSecrets:
+  - name: dockerhub
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  # Specifies whether a service account should be created
+  create: true
+  # Annotations to add to the service account
+  annotations: {}
+  # The name of the service account to use.
+  # If not set and create is true, a name is generated using the fullname template
+  name: ""
+
+podAnnotations: {}
+
+podSecurityContext: {}
+  # fsGroup: 2000
+
+securityContext: {}
+  # capabilities:
+  #   drop:
+  #   - ALL
+  # readOnlyRootFilesystem: true
+  # runAsNonRoot: true
+  # runAsUser: 1000
+
+service:
+  type: ClusterIP
+  port: 8000
+  adminPort: 6060
+
+ingress:
+  enabled: true
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    kubernetes.io/ingress.class: kong
+    konghq.com/protocols: https
+    konghq.com/https-redirect-status-code: '301'
+  domains:
+    - maspro-v1.yodo1.me
+
+nodeSelector: {}
+
+tolerations: []
+
+# affinity:
+#   podAntiAffinity:
+#     preferredDuringSchedulingIgnoredDuringExecution:
+#     - weight: 20
+#       podAffinityTerm:
+#         labelSelector:
+#           matchExpressions:
+#           - key: app.kubernetes.io/name
+#             operator: In
+#             values:
+#             - maspro-v1
+#         topologyKey: "kubernetes.io/hostname"
+#     - weight: 5
+#       podAffinityTerm:
+#         labelSelector:
+#           matchExpressions:
+#           - key: app.kubernetes.io/name
+#             operator: In
+#             values:
+#             - maspro-v1
+#         topologyKey: "topology.kubernetes.io/zone"

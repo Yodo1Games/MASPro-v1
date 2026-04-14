@@ -1,6 +1,0 @@
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: maspro
-  labels:
-    app.kubernetes.io/part-of: maspro-pbs
